@@ -67,6 +67,12 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 }
 .link { color: var(--honey); font-weight: 600; }
 .actions { display: flex; gap: 18px; }
+.daynav { display: flex; align-items: center; gap: 4px; }
+.arrow { width: 32px; height: 32px; margin: -6px 0; font-size: 1.6rem; line-height: 1; color: var(--honey); border-radius: 50%; }
+.arrow:first-child { margin-left: -8px; }
+.arrow:disabled { color: var(--line); cursor: default; }
+#puzzle-label { min-width: 6.5em; text-align: center; }
+.daynav .arrow[hidden] + #puzzle-label { text-align: left; min-width: 0; }
 
 /* Rank progress */
 .rank { display: flex; align-items: center; gap: 14px; width: 100%; padding: 18px 0 14px; text-align: left; }
@@ -203,6 +209,27 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   width: 84px; height: 73px; margin: 4px auto 14px; background: var(--honey);
   clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
 }
+
+/* "Hive Master" celebration */
+.celebrate {
+  position: fixed; inset: 0; z-index: 20; overflow: hidden;
+  background: rgba(0, 0, 0, 0.72);
+  display: grid; place-items: center;
+  animation: fade-in .3s ease-out;
+}
+.celebrate-title { text-align: center; animation: pop .6s cubic-bezier(.2, 1.4, .4, 1) both; }
+.celebrate-title .big-hex { width: 110px; height: 95px; margin-bottom: 18px; }
+.celebrate-title h2 {
+  margin: 0; color: var(--honey); font-size: clamp(2.6rem, 13vw, 4rem); font-weight: 900; letter-spacing: -0.02em;
+  text-shadow: 0 4px 24px rgba(247, 197, 49, 0.35);
+}
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes pop { from { opacity: 0; transform: scale(0.5); } }
+.swarm { position: absolute; inset: 0; pointer-events: none; }
+.bee { position: absolute; left: 0; top: 0; height: auto; overflow: visible; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.4)); }
+.bee .wing { fill: rgba(255, 255, 255, 0.8); transform-origin: 34px 20px; animation: flap .09s ease-in-out infinite alternate; }
+.bee .wing2 { animation-delay: .045s; }
+@keyframes flap { to { transform: scaleY(0.25); } }
 
 @media (max-height: 700px) {
   :root { --w: min(24vw, 100px); }

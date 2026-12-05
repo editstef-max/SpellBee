@@ -13,6 +13,7 @@ const RANKS = [
 ];
 const TOP_RANK = "Hive Master"; // shown only when every word is found
 const DAY_ZERO = new Date(2026, 0, 1);
+const DAYS_BACK = 30; // how many past daily puzzles can be replayed
 const STORE = "spellbee:v1";
 
 // Outer cells in clockwise order from the top: [column, half-row].
@@ -23,6 +24,7 @@ const $ = (id) => document.getElementById(id);
 let save = loadSave();
 let game = null; // { key, label, centre, outer, answers, bonus, maxScore, thresholds, found, solved }
 let typed = "";
+let viewDay = todayIndex(); // the daily puzzle being shown
 let toastTimer = 0;
 
 // ---------- Persistence ----------
@@ -49,8 +51,12 @@ function todayIndex() {
   return Math.round((today - DAY_ZERO) / 86400000);
 }
 
-function dateLabel() {
-  return new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+function dateLabel(day) {
+  const diff = todayIndex() - day;
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Yesterday";
+  const date = new Date(DAY_ZERO.getFullYear(), DAY_ZERO.getMonth(), DAY_ZERO.getDate() + day);
+  return date.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 }
 
 function score(word) {
@@ -97,14 +103,21 @@ function allFound() {
   return foundAnswers() === game.answers.size;
 }
 
-function startDaily() {
-  const day = todayIndex();
+function startDaily(day) {
   const key = "daily-" + day;
-  // Clear out old daily progress so storage doesn't grow forever.
-  for (const k of Object.keys(save)) if (k.startsWith("daily-") && k !== key) delete save[k];
+  // Forget progress on puzzles too old to go back to, so storage doesn't grow forever.
+  const oldest = todayIndex() - DAYS_BACK;
+  for (const k of Object.keys(save)) if (k.startsWith("daily-") && Number(k.slice(6)) < oldest) delete save[k];
   const puzzle = PUZZLES[((day % PUZZLES.length) + PUZZLES.length) % PUZZLES.length];
   save[key] = save[key] || { found: [] };
-  game = buildGame(puzzle, key, dateLabel(), save[key]);
+  game = buildGame(puzzle, key, dateLabel(day), save[key]);
+}
+
+function changeDay(step) {
+  const day = viewDay + step;
+  if (day > todayIndex() || day < todayIndex() - DAYS_BACK) return;
+  viewDay = day;
+  setMode("daily");
 }
 
 function startRandom(fresh) {
@@ -122,10 +135,13 @@ function setMode(mode) {
   save.mode = mode;
   typed = "";
   if (mode === "random") startRandom(false);
-  else startDaily();
+  else startDaily(viewDay);
   writeSave();
   document.querySelectorAll(".mode button").forEach((b) => b.setAttribute("aria-selected", b.dataset.mode === mode));
   $("puzzle-label").textContent = game.label;
+  $("prev-day").hidden = $("next-day").hidden = mode !== "daily";
+  $("prev-day").disabled = viewDay <= todayIndex() - DAYS_BACK;
+  $("next-day").disabled = viewDay >= todayIndex();
   closeWords();
   renderHive();
   renderAll();
@@ -346,8 +362,11 @@ function submit() {
   renderAll();
 
   const after = rankIndex(currentScore());
-  if (!isBonus && allFound()) setTimeout(showDone, 900);
-  else if (after > before) setTimeout(() => toast(`New rank: ${game.thresholds[after][0]}`, true), 1300);
+  if (!isBonus && allFound()) setTimeout(celebrate, 700);
+  else if (after > before)
+    setTimeout(() => {
+      if (!allFound()) toast(`New rank: ${game.thresholds[after][0]}`, true);
+    }, 1300);
 }
 
 function toast(text, good, pts) {
@@ -397,6 +416,59 @@ function solve() {
   if (!$("words").classList.contains("open")) toggleWords();
 }
 
+// Full-screen "Hive Master" moment: bees fly from the bottom right to the top left.
+function celebrate() {
+  const overlay = $("celebrate");
+  const swarm = $("swarm");
+  swarm.innerHTML = "";
+  $("toast").classList.remove("show");
+  overlay.hidden = false;
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const w = innerWidth;
+  const h = innerHeight;
+  // Bees are drawn facing left; tilt them to face the way they fly.
+  const tilt = (Math.atan2(h, w) * 180) / Math.PI;
+  const bees = reduceMotion ? 0 : 14;
+  for (let i = 0; i < bees; i++) {
+    const bee = $("bee-template").content.firstElementChild.cloneNode(true);
+    const size = 28 + Math.random() * 26;
+    bee.style.width = size + "px";
+    swarm.appendChild(bee);
+    // Start just off the bottom-right corner, spread along both edges; end off the top left.
+    const spread = (Math.random() - 0.5) * 0.9;
+    const x0 = w * (1.05 + Math.max(0, -spread)), y0 = h * (1.05 + Math.max(0, spread));
+    const x1 = -w * 0.15 - size + spread * w * 0.4, y1 = -h * 0.12 - size - spread * h * 0.4;
+    const wobble = 18 + Math.random() * 30;
+    // Perpendicular to the flight path, for a wavy line.
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    const px = -(y1 - y0) / len, py = (x1 - x0) / len;
+    const frames = [];
+    for (let t = 0; t <= 1.0001; t += 0.125) {
+      const wave = Math.sin(t * Math.PI * 3 + i) * wobble;
+      const x = x0 + (x1 - x0) * t + px * wave;
+      const y = y0 + (y1 - y0) * t + py * wave;
+      frames.push({ transform: `translate(${x}px, ${y}px) rotate(${tilt}deg)` });
+    }
+    bee.animate(frames, {
+      duration: 2300 + Math.random() * 1200,
+      delay: Math.random() * 1100,
+      easing: "ease-in-out",
+      fill: "both",
+    });
+  }
+  clearTimeout(celebrate.timer);
+  celebrate.timer = setTimeout(endCelebration, reduceMotion ? 2200 : 4300);
+}
+
+function endCelebration() {
+  const overlay = $("celebrate");
+  if (overlay.hidden) return;
+  clearTimeout(celebrate.timer);
+  overlay.hidden = true;
+  $("swarm").innerHTML = "";
+  showDone();
+}
+
 function showDone() {
   $("done-sub").textContent = `You found all ${game.answers.size} words for ${game.maxScore} points.`;
   $("done-new").hidden = false;
@@ -411,6 +483,9 @@ $("enter").addEventListener("click", submit);
 $("shuffle").addEventListener("click", shuffle);
 $("words-toggle").addEventListener("click", toggleWords);
 $("solve").addEventListener("click", () => openSheet("solve-sheet"));
+$("prev-day").addEventListener("click", () => changeDay(-1));
+$("next-day").addEventListener("click", () => changeDay(1));
+$("celebrate").addEventListener("click", endCelebration);
 $("solve-confirm").addEventListener("click", solve);
 $("rank").addEventListener("click", () => {
   renderRanksSheet();
@@ -458,7 +533,16 @@ document.addEventListener("keydown", (e) => {
 
 // A new day may start while the app is open in the background.
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && save.mode !== "random" && game.key !== "daily-" + todayIndex()) setMode("daily");
+  // Someone left on yesterday's puzzle on purpose stays there; otherwise follow the new day.
+  if (document.hidden || save.mode === "random") return;
+  const today = todayIndex();
+  if (viewDay !== today && game.label === "Today") {
+    viewDay = today;
+    setMode("daily");
+  } else if (dateLabel(viewDay) !== game.label) {
+    $("puzzle-label").textContent = game.label = dateLabel(viewDay);
+    $("next-day").disabled = viewDay >= today;
+  }
 });
 
 setMode(save.mode === "random" ? "random" : "daily");

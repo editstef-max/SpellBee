@@ -2,10 +2,11 @@
 
 Make as many words as you can from seven letters. Every word must use the yellow centre letter.
 
-- **Daily**: everyone gets the same puzzle each day.
+- **Daily**: everyone gets the same puzzle each day. Use the ‹ › arrows to go back to the last 30 days' puzzles; progress on each is kept.
 - **Random**: unlimited puzzles; tap "New puzzle" for another.
 - British English word list: about 16,500 answer words plus 4,300 rarer bonus words, 1,509 puzzles.
 - **Solve** reveals the words you missed (this ends the puzzle).
+- Find every answer to become **Hive Master**, with bees flying across the screen.
 - Works offline and can be added to the iPhone home screen.
 
 ## Files
