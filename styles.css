@@ -111,7 +111,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .words-list li { padding: 9px 2px; border-bottom: 1px solid var(--line); break-inside: avoid; text-transform: capitalize; }
 .words-list li.pangram { font-weight: 700; }
 .words-list li.missed, .words-legend .missed { color: var(--honey); }
-.words-list li.bonus::after { content: " bonus"; font-size: 0.75em; color: var(--muted); font-weight: 400; text-transform: none; }
 .words-legend { margin: 10px 2px 4px; color: var(--muted); font-size: 0.9rem; }
 
 /* After "Solve" the board is finished: no more input. */
@@ -121,14 +120,15 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* Play area */
 .play { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding-top: 12px; }
 .toast {
-  min-height: 36px; display: flex; align-items: center; justify-content: center;
+  height: 56px; display: flex; align-items: flex-end; justify-content: center;
   opacity: 0; transform: translateY(6px); transition: opacity .15s, transform .15s;
 }
 .toast.show { opacity: 1; transform: none; }
 .toast span { background: var(--text); color: var(--bg); padding: 6px 14px; border-radius: 6px; font-weight: 600; font-size: 0.95rem; }
 .toast span.good { background: var(--surface); color: var(--text); border: 1px solid var(--line); }
 .toast .pts { margin-left: 8px; color: var(--honey); }
-.toast .extra { margin-left: 10px; font-weight: 500; color: var(--muted); }
+.toast span { text-align: center; }
+.toast .extra { display: block; margin-top: 2px; font-weight: 500; color: var(--muted); }
 .version { margin-top: 18px; color: var(--muted); font-size: 0.8rem; text-align: center; }
 
 .entry {

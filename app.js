@@ -1,4 +1,5 @@
 // SpellBee game logic. PUZZLES, WORDS and BONUS_WORDS come from words.js.
+// BONUS_WORDS are the rarer words; they count exactly like the rest.
 
 const RANKS = [
   ["Beginner", 0],
@@ -22,7 +23,7 @@ const OUTER_POS = [[0, -2], [1, -1], [1, 1], [0, 2], [-1, 1], [-1, -1]];
 const $ = (id) => document.getElementById(id);
 
 let save = loadSave();
-let game = null; // { key, label, centre, outer, answers, bonus, maxScore, thresholds, found, solved }
+let game = null; // { key, label, centre, outer, answers, maxScore, thresholds, found, solved }
 let typed = "";
 let viewDay = todayIndex(); // the daily puzzle being shown
 let toastTimer = 0;
@@ -68,14 +69,13 @@ function isPangram(word) {
   return new Set(word).size === 7;
 }
 
-// Answers are the words the player is expected to find. Bonus words are rarer
-// words that are accepted and score points but don't count towards the total.
+// Every accepted word is an answer: it scores, counts towards Hive Master and
+// is revealed by Solve.
 function buildGame(puzzle, key, label, state) {
   const centre = puzzle[0];
   const letters = new Set(puzzle);
   const fits = (w) => w.includes(centre) && [...w].every((c) => letters.has(c));
-  const answers = new Set(WORDS.filter(fits));
-  const bonus = new Set(BONUS_WORDS.filter(fits));
+  const answers = new Set([...WORDS.filter(fits), ...BONUS_WORDS.filter(fits)]);
   const maxScore = [...answers].reduce((sum, w) => sum + score(w), 0);
   return {
     key,
@@ -83,10 +83,9 @@ function buildGame(puzzle, key, label, state) {
     centre,
     outer: puzzle.slice(1).split(""),
     answers,
-    bonus,
     maxScore,
     thresholds: RANKS.map(([name, pct]) => [name, Math.round((pct / 100) * maxScore)]),
-    found: state.found.filter((w) => answers.has(w) || bonus.has(w)),
+    found: state.found.filter((w) => answers.has(w)),
     solved: !!state.solved,
   };
 }
@@ -105,11 +104,8 @@ function allFound() {
 
 function wordsLeft() {
   const left = game.answers.size - foundAnswers();
-  return `${left} word${left === 1 ? "" : "s"}`;
-}
-
-function bonusFound() {
-  return game.found.length - foundAnswers();
+  const points = game.maxScore - currentScore();
+  return `${left} word${left === 1 ? "" : "s"} (${points} point${points === 1 ? "" : "s"})`;
 }
 
 function startDaily(day) {
@@ -240,11 +236,8 @@ function renderWords() {
     preview.className = "words-preview";
     preview.textContent = `Solved: you found ${foundAnswers()} of ${game.answers.size} words`;
   } else if ($("words").classList.contains("open")) {
-    // Bonus words are listed but counted separately: only answers count towards Hive Master.
-    const bonus = bonusFound();
     preview.className = "words-preview";
-    preview.textContent =
-      `You have found ${foundAnswers()} of ${game.answers.size} words` + (bonus ? ` + ${bonus} bonus` : "");
+    preview.textContent = `You have found ${foundAnswers()} of ${game.answers.size} words`;
   } else if (n === 0) {
     preview.className = "words-preview empty";
     preview.textContent = "Your words …";
@@ -263,7 +256,6 @@ function renderWords() {
     const li = document.createElement("li");
     li.textContent = w;
     if (isPangram(w)) li.classList.add("pangram");
-    if (game.bonus.has(w)) li.classList.add("bonus");
     if (!game.found.includes(w)) li.classList.add("missed");
     list.appendChild(li);
   }
@@ -276,13 +268,12 @@ function renderRanksSheet() {
   const next = game.thresholds[idx + 1];
   const genius = game.thresholds[game.thresholds.length - 1][1];
   const done = allFound();
-  let sub = `You have ${points} point${points === 1 ? "" : "s"} and ${foundAnswers()} of ${game.answers.size} words.`;
+  let sub = `You have ${points} of ${game.maxScore} points and ${foundAnswers()} of ${game.answers.size} words.`;
   if (done) sub = `You found all ${game.answers.size} words. You're ${TOP_RANK}!`;
   else if (next) {
     sub += ` ${next[1] - points} points to ${next[0]}`;
     sub += next[0] === "Genius" || points >= genius ? "." : `, ${genius - points} to Genius.`;
   } else sub += ` Find the last ${wordsLeft()} to become ${TOP_RANK}.`;
-  if (bonusFound() && !done) sub += " Bonus words score points but don't count towards " + TOP_RANK + ".";
   $("ranks-sub").textContent = sub;
   const list = $("ranks-list");
   list.innerHTML = "";
@@ -367,8 +358,7 @@ function submit() {
   if (![...word].every((c) => letters.has(c))) return reject("Bad letters");
   if (!word.includes(game.centre)) return reject("Missing centre letter");
   if (game.found.includes(word)) return reject("Already found");
-  const isBonus = game.bonus.has(word);
-  if (!game.answers.has(word) && !isBonus) return reject("Not in word list");
+  if (!game.answers.has(word)) return reject("Not in word list");
 
   const before = rankIndex(currentScore());
   game.found.push(word);
@@ -376,9 +366,7 @@ function submit() {
   writeSave();
 
   const pts = score(word);
-  const praise = isBonus
-    ? "Bonus word!"
-    : isPangram(word) ? "Pangram!" : word.length === 4 ? "Good!" : word.length < 7 ? "Nice!" : "Awesome!";
+  const praise = isPangram(word) ? "Pangram!" : word.length === 4 ? "Good!" : word.length < 7 ? "Nice!" : "Awesome!";
   // Once past Genius, say how many words are left so it's clear what Hive Master needs.
   const last = game.thresholds.length - 1;
   const extra = !allFound() && rankIndex(currentScore()) === last ? `${wordsLeft()} to go` : "";
@@ -387,7 +375,7 @@ function submit() {
   renderAll();
 
   const after = rankIndex(currentScore());
-  if (!isBonus && allFound()) setTimeout(celebrate, 700);
+  if (allFound()) setTimeout(celebrate, 700);
   else if (after > before)
     setTimeout(() => {
       if (!allFound()) toast(`New rank: ${game.thresholds[after][0]}`, true);
@@ -578,7 +566,7 @@ document.addEventListener("visibilitychange", () => {
 
 setMode(save.mode === "random" ? "random" : "daily");
 // Shown under the rules, so we can tell which version a phone is running.
-$("version").textContent = "SpellBee version 4";
+$("version").textContent = "SpellBee version 7";
 
 // When an updated version is installed, reload once so it shows straight away.
 if ("serviceWorker" in navigator && location.protocol !== "file:") {

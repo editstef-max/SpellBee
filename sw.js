@@ -1,6 +1,6 @@
 // Offline support: serve the app from the cache, refresh the cache in the background.
 // Bump VERSION whenever you change any file so phones pick up the new version.
-const VERSION = "spellbee-4";
+const VERSION = "spellbee-7";
 const FILES = [
   "./",
   "index.html",

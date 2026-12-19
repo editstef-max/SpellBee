@@ -4,7 +4,7 @@ Make as many words as you can from seven letters. Every word must use the yellow
 
 - **Daily**: everyone gets the same puzzle each day. Use the ‹ › arrows to go back to the last 30 days' puzzles; progress on each is kept.
 - **Random**: unlimited puzzles; tap "New puzzle" for another.
-- British English word list: about 16,500 answer words plus 4,300 rarer bonus words, 1,509 puzzles.
+- British English word list: about 20,800 words, 1,509 puzzles. Every accepted word counts.
 - **Solve** reveals the words you missed (this ends the puzzle).
 - Find every answer to become **Hive Master**, with bees flying across the screen.
 - Works offline and can be added to the iPhone home screen.
@@ -45,4 +45,4 @@ Needs Python packages `wordfreq` and the npm package `wordlist-english@1.2.1`:
 python3 tools/build_words.py node_modules/wordlist-english words.js
 ```
 
-Word list sources: SCOWL (via `wordlist-english`, MIT-style licence) filtered by `wordfreq` frequency. Answers are common words; bonus words are rarer words that score points but don't count towards the total. Tune the thresholds at the top of `tools/build_words.py`, and add unwanted words to `BLOCKLIST`. Existing daily puzzles keep their dates when you rebuild.
+Word list sources: SCOWL (via `wordlist-english`, MIT-style licence) filtered by `wordfreq` frequency. The script writes common words to `WORDS` and rarer ones to `BONUS_WORDS`; the game counts both the same. Puzzles are chosen using the common words only. Tune the thresholds at the top of `tools/build_words.py`, and add unwanted words to `BLOCKLIST`. Existing daily puzzles keep their dates when you rebuild.

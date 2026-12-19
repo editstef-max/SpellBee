@@ -14,8 +14,8 @@ How it works:
   * ANSWERS are the words a player is expected to find: they set the maximum score
     and are what "Solve" reveals. A word is an answer if it is common enough for
     its SCOWL size (wordfreq Zipf score, see ANSWER_MIN_ZIPF).
-  * BONUS words are rarer but real: they are accepted and score points, but don't
-    count towards the total (see BONUS_MIN_ZIPF).
+  * BONUS words are rarer but real (see BONUS_MIN_ZIPF). The game counts them exactly
+    like answers; they are kept separate only so puzzles are chosen by common words.
   * A puzzle is a set of 7 letters taken from a common "pangram" word, plus a centre
     letter. We keep only centre choices that give a fun number of answers.
 """
