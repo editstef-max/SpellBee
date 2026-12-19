@@ -103,6 +103,15 @@ function allFound() {
   return foundAnswers() === game.answers.size;
 }
 
+function wordsLeft() {
+  const left = game.answers.size - foundAnswers();
+  return `${left} word${left === 1 ? "" : "s"}`;
+}
+
+function bonusFound() {
+  return game.found.length - foundAnswers();
+}
+
 function startDaily(day) {
   const key = "daily-" + day;
   // Forget progress on puzzles too old to go back to, so storage doesn't grow forever.
@@ -231,8 +240,11 @@ function renderWords() {
     preview.className = "words-preview";
     preview.textContent = `Solved: you found ${foundAnswers()} of ${game.answers.size} words`;
   } else if ($("words").classList.contains("open")) {
+    // Bonus words are listed but counted separately: only answers count towards Hive Master.
+    const bonus = bonusFound();
     preview.className = "words-preview";
-    preview.textContent = `You have found ${n} word${n === 1 ? "" : "s"}`;
+    preview.textContent =
+      `You have found ${foundAnswers()} of ${game.answers.size} words` + (bonus ? ` + ${bonus} bonus` : "");
   } else if (n === 0) {
     preview.className = "words-preview empty";
     preview.textContent = "Your words …";
@@ -263,13 +275,23 @@ function renderRanksSheet() {
   const idx = rankIndex(points);
   const next = game.thresholds[idx + 1];
   const genius = game.thresholds[game.thresholds.length - 1][1];
-  let sub = `You have ${points} point${points === 1 ? "" : "s"}.`;
-  if (next) sub += ` ${next[1] - points} to ${next[0]}`;
-  if (next && points < genius) sub += next[0] === "Genius" ? "." : `, ${genius - points} to Genius.`;
-  else if (!next) sub += ` Find all ${game.answers.size} words (${game.maxScore} points) to become ${TOP_RANK}.`;
+  const done = allFound();
+  let sub = `You have ${points} point${points === 1 ? "" : "s"} and ${foundAnswers()} of ${game.answers.size} words.`;
+  if (done) sub = `You found all ${game.answers.size} words. You're ${TOP_RANK}!`;
+  else if (next) {
+    sub += ` ${next[1] - points} points to ${next[0]}`;
+    sub += next[0] === "Genius" || points >= genius ? "." : `, ${genius - points} to Genius.`;
+  } else sub += ` Find the last ${wordsLeft()} to become ${TOP_RANK}.`;
+  if (bonusFound() && !done) sub += " Bonus words score points but don't count towards " + TOP_RANK + ".";
   $("ranks-sub").textContent = sub;
   const list = $("ranks-list");
   list.innerHTML = "";
+  const top = document.createElement("li");
+  top.innerHTML = `<span></span><span></span>`;
+  top.children[0].textContent = TOP_RANK;
+  top.children[1].textContent = `all ${game.answers.size} words`;
+  if (done) top.classList.add("reached", "current");
+  list.appendChild(top);
   for (let i = game.thresholds.length - 1; i >= 0; i--) {
     const [name, min] = game.thresholds[i];
     const li = document.createElement("li");
@@ -277,7 +299,7 @@ function renderRanksSheet() {
     li.children[0].textContent = name;
     li.children[1].textContent = min;
     if (i <= idx) li.classList.add("reached");
-    if (i === idx) li.classList.add("current");
+    if (i === idx && !done) li.classList.add("current");
     list.appendChild(li);
   }
 }
@@ -357,7 +379,10 @@ function submit() {
   const praise = isBonus
     ? "Bonus word!"
     : isPangram(word) ? "Pangram!" : word.length === 4 ? "Good!" : word.length < 7 ? "Nice!" : "Awesome!";
-  toast(praise, true, pts);
+  // Once past Genius, say how many words are left so it's clear what Hive Master needs.
+  const last = game.thresholds.length - 1;
+  const extra = !allFound() && rankIndex(currentScore()) === last ? `${wordsLeft()} to go` : "";
+  toast(praise, true, pts, extra);
   typed = "";
   renderAll();
 
@@ -369,7 +394,7 @@ function submit() {
     }, 1300);
 }
 
-function toast(text, good, pts) {
+function toast(text, good, pts, extra) {
   const el = $("toast");
   el.innerHTML = "";
   const span = document.createElement("span");
@@ -380,6 +405,12 @@ function toast(text, good, pts) {
     p.className = "pts";
     p.textContent = "+" + pts;
     span.appendChild(p);
+  }
+  if (extra) {
+    const x = document.createElement("small");
+    x.className = "extra";
+    x.textContent = extra;
+    span.appendChild(x);
   }
   el.appendChild(span);
   el.classList.add("show");
@@ -546,6 +577,8 @@ document.addEventListener("visibilitychange", () => {
 });
 
 setMode(save.mode === "random" ? "random" : "daily");
+// Shown under the rules, so we can tell which version a phone is running.
+$("version").textContent = "SpellBee version 4";
 
 // When an updated version is installed, reload once so it shows straight away.
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
